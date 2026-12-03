@@ -1,4 +1,3 @@
-
 import bpy #type: ignore
 import os
 if bpy.app.version < (4, 2, 0):
@@ -90,18 +89,23 @@ class TextureHandler:
             bsdf = material.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
             material_output = material.node_tree.nodes.new("ShaderNodeOutputMaterial")
 
-            # Set up BSDF properties
-            bsdf.inputs[0].default_value = (1, 1, 1, 1)
-            bsdf.inputs[5].default_value = 0.0
-            #Well Sins like Roughness 1.0, so why not teriderp
-            bsdf.inputs[9].default_value = 1.0
+            # 使用名称访问，兼容新旧版本
+            if "Base Color" in bsdf.inputs:
+                bsdf.inputs["Base Color"].default_value = (1, 1, 1, 1)
+            if "Metallic" in bsdf.inputs:
+                bsdf.inputs["Metallic"].default_value = 0.0
+            if "Roughness" in bsdf.inputs:
+                bsdf.inputs["Roughness"].default_value = 1.0
+            if "Thin Wall" in bsdf.inputs:          # Blender 5.2 新增
+                bsdf.inputs["Thin Wall"].default_value = False
+
             # Position nodes
             texImage.location = (-300, 0)
             bsdf.location = (0, 0) 
             material_output.location = (300, 0)
 
             # Link nodes
-            material.node_tree.links.new(texImage.outputs[0], bsdf.inputs[0])
+            material.node_tree.links.new(texImage.outputs[0], bsdf.inputs["Base Color"])
             material.node_tree.links.new(bsdf.outputs[0], material_output.inputs[0])
         else:
             # For LightMap, NormalMap, StockingMap, and MaterialMap, just add a Material Output node
@@ -175,19 +179,29 @@ class TextureHandler42:
         if texture_type == "Diffuse":
             bsdf = material.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
             material_output = material.node_tree.nodes.new("ShaderNodeOutputMaterial")
-            bsdf.inputs[0].default_value = (1, 1, 1, 1)
-            bsdf.inputs[5].default_value = (0.5, 0.5, 0.5)
 
-            bsdf.inputs[2].default_value = (1.0)
-            bsdf.inputs[3].default_value = (1.0)
+            # ========== 关键修复部分（兼容 Blender 4.2 ~ 5.2） ==========
+            if "Base Color" in bsdf.inputs:
+                bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
             
-                        # Position nodes
+            if "Metallic" in bsdf.inputs:
+                bsdf.inputs["Metallic"].default_value = 0.0
+            
+            if "Roughness" in bsdf.inputs:
+                bsdf.inputs["Roughness"].default_value = 1.0   # 原作者喜欢的高粗糙度
+            
+            # Blender 5.2 新增的 Thin Wall，强制关掉
+            if "Thin Wall" in bsdf.inputs:
+                bsdf.inputs["Thin Wall"].default_value = False
+            # ========================================================
+
+            # Position nodes
             texImage.location = (-300, 0)
             bsdf.location = (0, 0) 
             material_output.location = (300, 0)
 
-            # Link nodes
-            material.node_tree.links.new(texImage.outputs[0], bsdf.inputs[0])
+            # Link nodes（用名称更安全）
+            material.node_tree.links.new(texImage.outputs[0], bsdf.inputs["Base Color"])
             material.node_tree.links.new(bsdf.outputs[0], material_output.inputs[0])
         else:
             # For LightMap, NormalMap, StockingMap, and MaterialMap, just add a Material Output node
